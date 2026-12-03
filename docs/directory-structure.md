@@ -181,7 +181,7 @@ domain   models  events  services            ← domain は何も import しな�
 
 守ること:
 
-- `domain/` は、フレームワークもアプリケーションの他のパッケージも import しない。
+- `domain/` は、フレームワークもアプリケーションの他のパッケージも import しない。これは `domain/imports_test.go` が検査する。
 - `domain/` は `models/` も import しない。モデルの値を `domain/` の関数に渡すときは、呼び出し側で必要なフィールドを取り出す。
 - 外部連携のパッケージ(`billing/` など)は `services/` を import しない。`services/` が外部連携を import して組み立てるため、逆向きにすると循環する。
 - 入口どうし(ハンドラからハンドラ、ジョブからハンドラなど)は呼び合わない。共通の処理は `actions/` に出す。
