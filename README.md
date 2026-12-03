@@ -1,34 +1,152 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# laravel_go
 
-## Laravel について
+[Laravel for Go](https://laravel.com/go/docs)(ベータ版)を Docker 上で動かし、シンプルな ToDo アプリを作って試すためのリポジトリです。
 
-Laravel for Go は、意欲的なアプリケーションのために作られたフルスタックの Web フレームワークです。ソフトウェア開発は初日から生産的で、やりがいのある体験であるべきだと私たちは考えています。Laravel は、現代の Web 開発の土台となる次のような部分を引き受け、必要なものを最初からすべて提供します。
+Laravel for Go は 1.0 より前のため、API や設定が互換性なく変わることがあります。
 
-- [シンプルで高速なルーティングエンジン](https://laravel.com/go/docs/routing)。
-- 表現力のある[リクエストの検証](https://laravel.com/go/docs/validation)。
-- [セッション](https://laravel.com/go/docs/session)と[キャッシュ](https://laravel.com/go/docs/cache)の保存先として選べる複数のバックエンド。
-- 表現力があり直感的な[データベース ORM](https://laravel.com/go/docs/models)。
-- データベースに依存しない[スキーママイグレーション](https://laravel.com/go/docs/migrations)。
-- [堅牢なバックグラウンドジョブ処理](https://laravel.com/go/docs/queues)。
-- [並行タスクの管理](https://laravel.com/go/docs/tasks)。
-- [永続的で障害に強いワークフロー](https://laravel.com/go/docs/workflows)。
-- [リアルタイムのイベントブロードキャスト](https://laravel.com/go/docs/broadcasting)。
-- [Inertia](https://laravel.com/go/docs/inertia) による、モダンなフルスタックのフロントエンド連携。
+## できること
 
-Laravel は扱いやすく強力で、大規模で堅牢なアプリケーションに必要な道具を備えています。
+- ToDo の一覧表示(新しい順)
+- ToDo の追加(タイトルは前後の空白を除いて 1〜100 文字)
+- 完了にする、未完了に戻す
+- 削除
 
-## Laravel を学ぶ
+ログイン機能はなく、ToDo は全員共通の 1 つのリストです。
 
-Laravel for Go には広範で丁寧な[ドキュメント](https://laravel.com/go/docs)があり、すぐに使い始められます。Laravel for Go が初めての場合は、[インストールガイド](https://laravel.com/go/docs/installation)から始めてください。
+## 技術構成
 
-## 行動規範
+| 分類 | 内容 |
+| --- | --- |
+| バックエンド | Go 1.27 / Laravel for Go v0.1.0 |
+| フロントエンド | Inertia v3 / React 19 / TypeScript / Tailwind CSS v4 / Vite Plus |
+| データベース | MySQL 8.4 |
+| 実行環境 | Docker Compose |
 
-Laravel コミュニティが誰にとっても居心地のよい場所であるよう、[行動規範](https://laravel.com/docs/contributions#code-of-conduct)を確認し、遵守してください。
+セッション、キャッシュ、キューはすべてデータベースに保存するため、Redis などは使いません。
 
-## セキュリティ脆弱性
+## 必要なもの
 
-Laravel にセキュリティ上の脆弱性を見つけた場合は、Taylor Otwell 宛てにメール([taylor@laravel.com](mailto:taylor@laravel.com))で連絡してください。すべてのセキュリティ脆弱性に速やかに対処します。
+- Docker と Docker Compose
+
+Go、Node.js、`laravel` CLI は `app` コンテナの中に入っているので、ホストへのインストールは不要です。
+
+## セットアップ
+
+```shell
+git clone https://github.com/r2katayama/laravel_go.git
+cd laravel_go
+
+# 環境変数ファイルを作る
+cp .env.example .env
+
+# フロントエンドの依存を入れ、アプリケーションキーを生成する
+docker compose run --rm --no-deps app npm install
+docker compose run --rm --no-deps app laravel key:generate
+
+# 起動してテーブルを作る
+docker compose up -d
+docker compose exec app laravel migrate
+```
+
+初回の起動は Go のビルドに少し時間がかかります。`docker compose logs -f app` で `Server running` と表示されたら準備完了です。
+
+コンテナはホストのユーザーと同じ UID / GID(既定は 1000)で動きます。ホスト側の値が違う場合は、ビルド時に指定してください。
+
+```shell
+docker compose build --build-arg UID=$(id -u) --build-arg GID=$(id -g)
+```
+
+## アクセス先
+
+| 対象 | URL / 接続先 |
+| --- | --- |
+| ToDo アプリ | http://localhost:8104/todos |
+| トップページ(雛形の Welcome) | http://localhost:8104 |
+| Vite 開発サーバ | http://localhost:5181 |
+| MySQL | `localhost:33085`(データベース `laravel` / ユーザー `laravel` / パスワード `secret`) |
+
+コンテナ内から MySQL に接続するときのホスト名は `db` です。ポートを変える場合は `compose.yaml`、`.env`、`vite.config.ts` を合わせて変更します。
+
+## よく使うコマンド
+
+コマンドはすべて `app` コンテナの中で実行します。
+
+```shell
+# 起動 / 停止
+docker compose up -d
+docker compose down
+
+# ログ(サーバ、キューワーカー、Vite)
+docker compose logs -f app
+
+# マイグレーション
+docker compose exec app laravel migrate
+
+# ルート一覧
+docker compose exec app laravel route:list
+
+# テスト
+docker compose exec app go test ./...
+
+# Go の静的検査と整形
+docker compose exec app go vet ./...
+docker compose exec app gofmt -w .
+
+# フロントエンドの型チェック、lint と整形
+docker compose exec app npm run types:check
+docker compose exec app npm run check
+docker compose exec app npm run check:fix
+```
+
+`app` コンテナは `laravel dev` を実行しています。Go のファイルや `.env` を保存するとサーバが自動で再起動し、`resources/` 配下の変更はブラウザに即時反映されます。
+
+## ディレクトリ構成
+
+```
+.
+├── bootstrap/          アプリケーションの組み立て(ルート、ミドルウェア、DB ドライバなど)
+├── routes/             ルート定義
+├── handlers/           リクエストハンドラ(リソースごとのパッケージ)
+│   ├── todos/            一覧・追加・削除
+│   └── completedtodos/   完了にする・未完了に戻す
+├── domain/             業務ルール(純粋な関数)
+├── models/             データベースモデル
+├── database/           マイグレーション、ファクトリ、シーダー
+├── resources/
+│   ├── js/pages/       Inertia のページコンポーネント(React)
+│   ├── css/            Tailwind CSS のエントリ
+│   └── views/          ルートの HTML テンプレート
+├── tests/feature/      HTTP の機能テスト
+├── docker/             Dockerfile と MySQL の初期化 SQL
+└── compose.yaml
+```
+
+## 設計方針
+
+- **業務ルールは `domain/` に集める。** タイトルの制約や完了日時の決め方は、フレームワークにも DB にも依存しない純粋な関数として書きます。現在時刻などは呼び出し側が引数で渡します。
+- **ハンドラは薄く保つ。** 入力の検証、ドメイン関数の呼び出し、保存、レスポンスの返却だけを行います。
+- **永続化は `models/` を直接使う。** Repository などの間接層は、必要になるまで作りません。
+- **標準の CRUD に収まらない操作はサブリソースにする。** 完了の切り替えは `/todos/{todo}/completion` への `POST` / `DELETE` として、専用のハンドラパッケージに分けています。
+
+AI コーディングエージェント向けの詳しい規約は [AGENTS.md](AGENTS.md) にあります。
+
+## ルート
+
+| メソッド | パス | 内容 |
+| --- | --- | --- |
+| GET | `/todos` | 一覧 |
+| POST | `/todos` | 追加 |
+| DELETE | `/todos/{todo}` | 削除 |
+| POST | `/todos/{todo}/completion` | 完了にする |
+| DELETE | `/todos/{todo}/completion` | 未完了に戻す |
+
+## テスト
+
+- `domain/*_test.go` — 業務ルールの単体テスト(正常系・境界値・異常系)
+- `tests/feature/` — 実際の MySQL に対する HTTP の機能テスト
+
+機能テストは開発用のデータベースを使わず、`laravel_test_1` のようなテスト用データベースを自動で作成します。各テストはロールバックされるトランザクションの中で動くため、データは残りません。
 
 ## ライセンス
 
-Laravel for Go は、[MIT ライセンス](https://opensource.org/licenses/MIT)のもとで公開されているオープンソースソフトウェアです。
+[MIT ライセンス](LICENSE.md)
